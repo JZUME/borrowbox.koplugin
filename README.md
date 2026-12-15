@@ -43,6 +43,9 @@ menus use KOReader's usual style.
   and keeps your reading progress.
 - **Adobe activation.** Created automatically on the first download. No
   Adobe account is needed. It can be backed up and restored under Advanced.
+- **Optional ByteBooks ID.** Save your ByteBooks ID (which replaced Adobe
+  IDs in June 2026) under **Advanced** to use a named Adobe activation
+  instead of an anonymous one.
 - **Manage loan periods** (off by default). Shows due dates and renewals
   left, adds **Renew** and **Return** to each loan, and deletes downloaded
   books when their loan ends or you return them.
@@ -102,7 +105,7 @@ for quick access to its menu.
 | My loans | Your loans. Tap one for details, **Download** or **Open**, and (with Manage loan periods) **Renew** or **Return**. |
 | Account | Sign-in details, sign in with a different account, sign out. |
 | Download options | Where books and ACSM files are saved (default: KOReader's Home folder); auto open book after download; delete ACSM file after download; manage loan periods. |
-| Advanced | Adobe activation status, backup and restore; Troubleshooting. |
+| Advanced | Adobe activation status, backup and restore; optional ByteBooks ID for a named activation; Troubleshooting. |
 
 ## Good to know
 
@@ -114,6 +117,14 @@ for quick access to its menu.
   (for example after deleting the plugin's settings) will be refused, so
   consider **Advanced → Back up activation**. Books already downloaded are
   not affected.
+- **Named activation (optional).** Under **Advanced → ByteBooks ID**, enter
+  your ByteBooks ID email and password. New activations then sign in with
+  that account instead of anonymously; **Activate with ByteBooks ID**
+  replaces an existing anonymous activation. Replacing it means loans
+  already downloaded with the old activation cannot be downloaded again,
+  so a copy of the old activation is kept in the BorrowBox settings folder.
+  The email and password are saved on the device in plain text, like your
+  card number and PIN.
 - **Loan periods.** Loans end on their due date on the library's side. The
   downloaded book stays on the device unless **Manage loan periods** is
   turned on. Please follow your library's lending terms.

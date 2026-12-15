@@ -14,7 +14,7 @@ require("ffi/posix_h")
 
 local storage = { MAX_SIZE = 1024 * 1024 }
 local required = { "deviceKey", "privateLicenseKey", "user", "pkcs12", "deviceUUID", "fingerprint" }
-local optional = { "username", "licenseCert", "authCert", "activationURL" }
+local optional = { "username", "signInMethod", "licenseCert", "authCert", "activationURL" }
 
 function storage.getDataDirectory()
     return DataStorage:getSettingsDir() .. "/borrowbox"

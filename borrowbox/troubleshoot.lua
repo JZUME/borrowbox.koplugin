@@ -11,7 +11,7 @@ local Troubleshoot = {}
 local MODULES = {
     "borrowbox.storage", "borrowbox.preferences", "borrowbox.settings",
     "borrowbox.client", "borrowbox.auth", "borrowbox.loans", "borrowbox.session",
-    "borrowbox.activation", "borrowbox.downloads", "borrowbox.covers",
+    "borrowbox.activation", "borrowbox.adobe_account", "borrowbox.downloads", "borrowbox.covers",
     "borrowbox.loandetails", "borrowbox.expiry", "borrowbox.loanactions",
     "borrowbox.adobe.fulfillment", "borrowbox.adobe.pdf",
 }
@@ -62,7 +62,9 @@ function Troubleshoot.facts()
         plugin_version = meta_ok and type(meta) == "table" and meta.version or "unknown",
         library = creds and creds.library_url:gsub("^https://", "") or "none",
         signed_in = creds and "yes" or "no",
-        adobe_activation = Activation.exists() and "yes" or "no",
+        adobe_activation = Activation.exists()
+            and ((Activation.summary() or {}).named and "named" or "anonymous") or "no",
+        bytebooks_id = require("borrowbox.adobe_account").exists() and "saved" or "none",
         books_folder = folder(prefs.books_dir),
         acsm_folder = folder(prefs.download_dir),
     }
