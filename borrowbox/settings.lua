@@ -375,7 +375,8 @@ local function downloadLoan(menu, loan, replace_path)
         local Downloads = require("borrowbox.downloads")
         require("borrowbox.expiry").record({ loan })
 
-        -- One-off anonymous Adobe activation, created on first use.
+        -- One-off Adobe activation, created on first use: named with the
+        -- saved ByteBooks ID if there is one, otherwise anonymous.
         local activation, act_err = Activation.load()
         if not activation then
             activation, act_err = Activation.create()
@@ -785,7 +786,7 @@ To get help with a problem:
 4. Copy crash.log from the KOReader folder (connect the device to a computer) and send it with a short description of the problem.
 5. Afterwards, open Troubleshooting and tap "Disable verbose logging".
 
-Your card number, PIN, session and Adobe activation are never written to the log.]])
+Your card number, PIN, ByteBooks ID, session and Adobe activation are never written to the log.]])
 
 local function showTroubleshootingResult(lines, all_ok)
     local logger = require("logger")
@@ -849,7 +850,8 @@ function Settings.runTroubleshooting()
         table.insert(lines, _("KOReader: ") .. tostring(require("version"):getCurrentRevision()))
         table.insert(lines, _("Device: ") .. tostring(require("device"):info()))
         table.insert(lines, _("Library: ") .. facts.library .. " (" .. _("signed in: ") .. facts.signed_in .. ")")
-        table.insert(lines, _("Adobe activation: ") .. facts.adobe_activation)
+        table.insert(lines, _("Adobe activation: ") .. facts.adobe_activation
+            .. " (" .. _("ByteBooks ID: ") .. facts.bytebooks_id .. ")")
         showTroubleshootingResult(lines, all_ok)
     end
 
@@ -863,21 +865,159 @@ function Settings.runTroubleshooting()
     end, finish)
 end
 
+local ACTIVATION_HELP = _("Library eBooks are protected with Adobe DRM. BorrowBox creates an Adobe activation for this device the first time you download a book.\n\nBy default the activation is anonymous and no account is needed. If you save a ByteBooks ID (which replaced Adobe IDs in June 2026), BorrowBox creates a named activation for that account instead, so your loans are tied to the account rather than only to this device.\n\nThe activation is only used for downloading. Books already on the device do not need it.\n\nAdobe ties each loan to the activation that first downloaded it, so back it up if you may need to download current loans again (for example after a reset).")
+
+-- Create a new activation (named with the saved ByteBooks ID), replacing
+-- the current one after confirmation.
+local function activateWithAccount(touchmenu)
+    local Activation = require("borrowbox.activation")
+    local function run()
+        runTask(_("Activating with your ByteBooks ID…"), function()
+            local activation, previous_or_err = require("borrowbox.activation").create()
+            if not activation then return { ok = false, error = previous_or_err } end
+            return { ok = true, previous = previous_or_err }
+        end, function(result)
+            if touchmenu then touchmenu:updateItems() end
+            if not result.ok then
+                showError(_("Adobe activation failed:\n") .. tostring(result.error)
+                    .. "\n\n" .. _("The current activation was not changed."))
+                return
+            end
+            local text = _("This device is now activated with your ByteBooks ID.")
+            if result.previous then
+                text = text .. "\n\n" .. _("The previous activation was kept as:\n") .. result.previous
+            end
+            UIManager:show(InfoMessage:new{ text = text })
+        end)
+    end
+    if Activation.exists() then
+        UIManager:show(ConfirmBox:new{
+            text = _("Replace the current Adobe activation with one for your ByteBooks ID?\n\nLoans already downloaded with the current activation cannot be downloaded again with the new one, but the books already on the device keep working. A copy of the current activation is kept in the BorrowBox settings folder, and you can also back it up first."),
+            ok_text = _("Replace"),
+            ok_callback = run,
+        })
+    else
+        run()
+    end
+end
+
+local function editAdobeAccount(touchmenu)
+    local AdobeAccount = require("borrowbox.adobe_account")
+    local MultiInputDialog = require("ui/widget/multiinputdialog")
+    local saved = AdobeAccount.load()
+    local dialog
+    dialog = MultiInputDialog:new{
+        title = _("ByteBooks ID"),
+        fields = {
+            {
+                text = saved and saved.username or "",
+                hint = _("ByteBooks ID email"),
+                description = _("Optional. Used for a named Adobe activation instead of an anonymous one. Saved on this device in plain text."),
+            },
+            {
+                text = saved and saved.password or "",
+                hint = _("Password"),
+                text_type = "password",
+            },
+        },
+        buttons = {{
+            {
+                text = _("Cancel"),
+                id = "close",
+                callback = function() UIManager:close(dialog) end,
+            },
+            {
+                text = _("Save"),
+                is_enter_default = true,
+                callback = function()
+                    local fields = dialog:getFields()
+                    local username = (fields[1] or ""):gsub("^%s+", ""):gsub("%s+$", "")
+                    local password = fields[2] or ""
+                    local ok, err = AdobeAccount.save(username, password)
+                    if not ok then
+                        showError(err)
+                        return
+                    end
+                    UIManager:close(dialog)
+                    if touchmenu then touchmenu:updateItems() end
+                    local Activation = require("borrowbox.activation")
+                    local summary = Activation.summary()
+                    if summary and summary.named and summary.username == username then
+                        UIManager:show(InfoMessage:new{ text = _("ByteBooks ID saved."), timeout = 2 })
+                        return
+                    end
+                    UIManager:show(ConfirmBox:new{
+                        text = Activation.exists()
+                            and _("ByteBooks ID saved.\n\nThis device currently has a different Adobe activation. Activate with your ByteBooks ID now?")
+                            or _("ByteBooks ID saved.\n\nActivate this device with it now? Otherwise it is used the first time you download a book."),
+                        ok_text = _("Activate now"),
+                        cancel_text = _("Later"),
+                        ok_callback = function() activateWithAccount(touchmenu) end,
+                    })
+                end,
+            },
+        }},
+    }
+    UIManager:show(dialog)
+    dialog:onShowKeyboard()
+end
+
 function Settings:getAdvancedItems()
     local Activation = require("borrowbox.activation")
+    local AdobeAccount = require("borrowbox.adobe_account")
     local items = {
         {
             text_func = function()
-                return Activation.exists()
-                    and _("Adobe activation: set up")
-                    or _("Adobe activation: not set up yet")
+                local summary = Activation.summary()
+                if not Activation.exists() then
+                    return _("Adobe activation: not set up yet")
+                elseif summary and summary.named then
+                    return _("Adobe activation: named")
+                end
+                return _("Adobe activation: anonymous")
             end,
             keep_menu_open = true,
             callback = function()
-                UIManager:show(InfoMessage:new{
-                    text = _("Library eBooks are protected with Adobe DRM. BorrowBox creates an anonymous Adobe activation for this device the first time you download a book. No Adobe account is needed.\n\nThe activation is only used for downloading. Books already on the device do not need it.\n\nAdobe ties each loan to the activation that first downloaded it, so back it up if you may need to download current loans again (for example after a reset)."),
-                })
+                local summary = Activation.summary()
+                local text = ACTIVATION_HELP
+                if summary and summary.named then
+                    text = _("Activated with: ") .. tostring(summary.username or _("ByteBooks ID")) .. "\n\n" .. text
+                end
+                UIManager:show(InfoMessage:new{ text = text })
             end,
+        },
+        {
+            text_func = function()
+                local account = AdobeAccount.load()
+                return account and (_("ByteBooks ID: ") .. account.username)
+                    or _("ByteBooks ID (optional): not set")
+            end,
+            help_text = _("Save your ByteBooks ID (formerly Adobe ID) email and password to use a named Adobe activation instead of an anonymous one. They are saved on this device in plain text."),
+            keep_menu_open = true,
+            callback = function(touchmenu) editAdobeAccount(touchmenu) end,
+        },
+        {
+            text = _("Activate with ByteBooks ID"),
+            help_text = _("Create a named Adobe activation with the saved ByteBooks ID, replacing the current activation. A copy of the current activation is kept."),
+            keep_menu_open = true,
+            enabled_func = function()
+                local account = AdobeAccount.load()
+                if not account then return false end
+                local summary = Activation.summary()
+                return not (summary and summary.named and summary.username == account.username)
+            end,
+            callback = function(touchmenu) activateWithAccount(touchmenu) end,
+        },
+        {
+            text = _("Forget ByteBooks ID"),
+            help_text = _("Deletes the saved ByteBooks ID email and password. The current Adobe activation is kept and keeps working; a new activation would be anonymous."),
+            keep_menu_open = true,
+            enabled_func = function() return AdobeAccount.exists() end,
+            callback = function(touchmenu)
+                AdobeAccount.clear()
+                touchmenu:updateItems()
+            end,
+            separator = true,
         },
         {
             text = _("Back up activation"),

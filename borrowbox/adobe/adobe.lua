@@ -127,6 +127,7 @@ function adobe.serializeActivation(creds, deviceUUID, fingerprint, authCert, act
         licenseCert = creds.licenseCert,
         user = creds.user,
         username = creds.username,
+        signInMethod = creds.signInMethod,
         pkcs12 = creds.pkcs12,
         deviceUUID = deviceUUID,
         fingerprint = fingerprint,
@@ -172,6 +173,7 @@ function adobe.restoreActivation(serialized)
             licenseCert = serialized.licenseCert,
             user = serialized.user,
             username = serialized.username,
+            signInMethod = serialized.signInMethod,
             pkcs12 = serialized.pkcs12,
             activationURL = serialized.activationURL,
         },
@@ -316,6 +318,7 @@ function adobe.signIn(method, username, password, authCert)
         licenseCert = credentials.licenseCertificate,
         user = credentials.user,
         username = returnedUsername,
+        signInMethod = method,
         pkcs12 = credentials.pkcs12,
     }
 end
